@@ -69,6 +69,7 @@ export function Navbar({ credits, onBuyCredits, onOpenApiSettings, hasKey }: Nav
             API Ayarları
             <span
               className={`h-1.5 w-1.5 rounded-full ${hasKey ? 'bg-emerald-500' : 'bg-amber-400'}`}
+              title={hasKey ? 'API anahtarı aktif' : 'API anahtarı girilmedi'}
             />
           </button>
           <a

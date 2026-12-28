@@ -8,6 +8,7 @@ import { Step3Result } from '@/components/Step3Result';
 import { SectionHeading } from '@/components/ui';
 import { generateCopy, conceptLabel, formatLabelOf } from '@/lib/copyGenerator';
 import { generateAdCopyWithGemini, getStoredApiKey } from '@/lib/gemini';
+import { generateAdImageWithFal, getFalKey } from '@/lib/falai';
 import type { AdResult } from '@/types';
 
 
@@ -51,38 +52,83 @@ export function Studio({ credits, onCredits, apiKeyVersion }: StudioProps) {
     if (!image) return;
     onCredits(credits - 1);
 
-    const apiKey = getStoredApiKey();
-    if (apiKey) {
-      try {
-        const copy = await generateAdCopyWithGemini({
-          apiKey,
-          productName: details.name,
-          audience: details.audience,
-          goal: details.goal,
-          format: selection.format,
-          concept: selection.concept,
-        });
-        setResult({
-          ...copy,
-          imageUrl: image,
-          productName: details.name.trim() || 'Ürününüz',
-          goal: details.goal,
-          conceptLabel: conceptLabel(selection.concept),
-          formatLabel: formatLabelOf(selection.format),
-        });
-        setPhase('result');
-        return;
-      } catch (err) {
-        setGenError(
-          'Gemini bağlantısı başarısız oldu. Demo modunda devam ediliyor.'
-        );
-        window.setTimeout(() => setGenError(null), 5000);
-        // fall through to mock copy
-      }
+    const geminiKey = getStoredApiKey();
+    const falKey = getFalKey();
+    const usesFal = falKey.length > 0 && image.startsWith('data:');
+
+    type CopyOutcome =
+      | { source: 'gemini'; headline: string; description: string; hashtags: string[] }
+      | { source: 'mock' };
+    type ImageOutcome = { source: 'fal'; url: string } | { source: 'demo' };
+
+    const [copyOutcome, imageOutcome] = await Promise.all([
+      (async (): Promise<CopyOutcome> => {
+        if (geminiKey) {
+          try {
+            const copy = await generateAdCopyWithGemini({
+              apiKey: geminiKey,
+              productName: details.name,
+              audience: details.audience,
+              goal: details.goal,
+              format: selection.format,
+              concept: selection.concept,
+            });
+            return { source: 'gemini', ...copy };
+          } catch {
+            return { source: 'mock' };
+          }
+        }
+        return { source: 'mock' };
+      })(),
+      (async (): Promise<ImageOutcome> => {
+        if (usesFal) {
+          try {
+            const url = await generateAdImageWithFal({
+              apiKey: falKey,
+              imageSrc: image,
+              concept: selection.concept,
+              format: selection.format,
+            });
+            return { source: 'fal', url };
+          } catch {
+            return { source: 'demo' };
+          }
+        }
+        return { source: 'demo' };
+      })(),
+    ]);
+
+    const warnings: string[] = [];
+    if (geminiKey && copyOutcome.source === 'mock') {
+      warnings.push('Gemini bağlantısı başarısız oldu, demo metin kullanılıyor.');
+    }
+    if (usesFal && imageOutcome.source === 'demo') {
+      warnings.push('Fal.ai görsel üretimi başarısız oldu, demo görsel kullanılıyor.');
+    }
+    if (warnings.length > 0) {
+      setGenError(warnings.join(' '));
+      window.setTimeout(() => setGenError(null), 6000);
     }
 
-    const copy = generateCopy(details.name, details.audience, details.goal, selection.format, selection.concept);
-    setResult({ ...copy, imageUrl: image });
+    const copy =
+      copyOutcome.source === 'gemini'
+        ? {
+            headline: copyOutcome.headline,
+            description: copyOutcome.description,
+            hashtags: copyOutcome.hashtags,
+          }
+        : generateCopy(details.name, details.audience, details.goal, selection.format, selection.concept);
+    const imageUrl =
+      imageOutcome.source === 'fal' ? imageOutcome.url : image;
+
+    setResult({
+      ...copy,
+      imageUrl,
+      productName: details.name.trim() || 'Ürününüz',
+      goal: details.goal,
+      conceptLabel: conceptLabel(selection.concept),
+      formatLabel: formatLabelOf(selection.format),
+    });
     setPhase('result');
   }, [credits, details, image, onCredits, selection]);
 
@@ -108,8 +154,8 @@ export function Studio({ credits, onCredits, apiKeyVersion }: StudioProps) {
           <div className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 animate-fade-in">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
             <p className="flex-1">
-              Demo modunda çalışıyor. Gerçek yapay zeka metinleri için sağ üstten Gemini API
-              anahtarınızı girin.
+              Demo modunda çalışıyor. Gerçek yapay zeka metinleri ve görselleri için sağ
+              üstten Gemini ve Fal.ai API anahtarlarınızı girin.
             </p>
             <button
               onClick={dismissNotice}

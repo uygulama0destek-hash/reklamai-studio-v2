@@ -8,6 +8,7 @@ import { CTA } from '@/components/CTA';
 import { Footer } from '@/components/Footer';
 import { ApiSettingsModal } from '@/components/ApiSettingsModal';
 import { hasApiKey } from '@/lib/gemini';
+import { hasFalKey } from '@/lib/falai';
 
 export default function App() {
   const [credits, setCredits] = useState(3);
@@ -26,7 +27,7 @@ export default function App() {
         credits={credits}
         onBuyCredits={addFreeCredits}
         onOpenApiSettings={() => setApiSettingsOpen(true)}
-        hasKey={hasApiKey()}
+        hasKey={hasApiKey() || hasFalKey()}
       />
       <main>
         <Hero />

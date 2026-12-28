@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, X, Check, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { getStoredApiKey, saveApiKey } from '@/lib/gemini';
+import { getFalKey, saveFalKey } from '@/lib/falai';
 
 interface ApiSettingsModalProps {
   open: boolean;
@@ -8,16 +9,58 @@ interface ApiSettingsModalProps {
   onSaved: () => void;
 }
 
-export function ApiSettingsModal({ open, onClose, onSaved }: ApiSettingsModalProps) {
-  const [key, setKey] = useState('');
+function KeyField({
+  id,
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
   const [show, setShow] = useState(false);
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-slate-700">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 pr-12 font-mono text-sm text-slate-900 placeholder:font-sans placeholder:text-slate-400 transition-all focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+        />
+        <button
+          type="button"
+          onClick={() => setShow((v) => !v)}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-600"
+          aria-label={show ? 'Anahtarı gizle' : 'Anahtarı göster'}
+        >
+          {show ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ApiSettingsModal({ open, onClose, onSaved }: ApiSettingsModalProps) {
+  const [geminiKey, setGeminiKey] = useState('');
+  const [falKey, setFalKey] = useState('');
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setKey(getStoredApiKey());
+      setGeminiKey(getStoredApiKey());
+      setFalKey(getFalKey());
       setSaved(false);
-      setShow(false);
     }
   }, [open]);
 
@@ -33,11 +76,14 @@ export function ApiSettingsModal({ open, onClose, onSaved }: ApiSettingsModalPro
   if (!open) return null;
 
   const handleSave = () => {
-    saveApiKey(key);
+    saveApiKey(geminiKey);
+    saveFalKey(falKey);
     setSaved(true);
     onSaved();
     window.setTimeout(onClose, 700);
   };
+
+  const hasAnyKey = Boolean(getStoredApiKey() || getFalKey());
 
   return (
     <div
@@ -48,7 +94,7 @@ export function ApiSettingsModal({ open, onClose, onSaved }: ApiSettingsModalPro
       aria-label="API Ayarları"
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -58,7 +104,9 @@ export function ApiSettingsModal({ open, onClose, onSaved }: ApiSettingsModalPro
             </span>
             <div>
               <h3 className="text-lg font-bold text-slate-900">API Ayarları</h3>
-              <p className="text-xs text-slate-500">Gemini API anahtarınızı bağlayın</p>
+              <p className="text-xs text-slate-500">
+                Yapay zeka metinleri ve görselleri için anahtarlarınızı bağlayın
+              </p>
             </div>
           </div>
           <button
@@ -70,42 +118,32 @@ export function ApiSettingsModal({ open, onClose, onSaved }: ApiSettingsModalPro
           </button>
         </div>
 
-        <div className="mt-6">
-          <label
-            htmlFor="gemini-key"
-            className="mb-1.5 block text-sm font-semibold text-slate-700"
-          >
-            Gemini API Anahtarı
-          </label>
-          <div className="relative">
-            <input
-              id="gemini-key"
-              type={show ? 'text' : 'password'}
-              value={key}
-              onChange={(e) => {
-                setKey(e.target.value);
-                setSaved(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSave();
-              }}
-              placeholder="AIza..."
-              autoComplete="off"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 pr-12 font-mono text-sm text-slate-900 placeholder:font-sans placeholder:text-slate-400 transition-all focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
-            />
-            <button
-              type="button"
-              onClick={() => setShow((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-600"
-              aria-label={show ? 'Anahtarı gizle' : 'Anahtarı göster'}
-            >
-              {show ? <EyeOff className="h-4.5 w-4.5 h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
-            </button>
-          </div>
-          <p className="mt-3 flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-500 ring-1 ring-slate-100">
+        <div className="mt-6 space-y-5">
+          <KeyField
+            id="gemini-key"
+            label="Gemini API Anahtarı"
+            placeholder="AIza... (reklam metinleri için)"
+            value={geminiKey}
+            onChange={(v) => {
+              setGeminiKey(v);
+              setSaved(false);
+            }}
+          />
+          <KeyField
+            id="fal-key"
+            label="Fal.ai API Anahtarı"
+            placeholder="kbjt... (görsel üretimi için)"
+            value={falKey}
+            onChange={(v) => {
+              setFalKey(v);
+              setSaved(false);
+            }}
+          />
+          <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-500 ring-1 ring-slate-100">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-            Anahtarınız yalnızca bu tarayıcıda saklanır, hiçbir sunucuya gönderilmez. Anahtarı
-            Google AI Studio üzerinden ücretsiz alabilirsiniz.
+            Anahtarlarınız yalnızca bu tarayıcıda saklanır, hiçbir sunucuya gönderilmez.
+            Gemini anahtarını Google AI Studio'dan, Fal.ai anahtarını fal.ai/dashboard
+            üzerinden alabilirsiniz.
           </p>
         </div>
 
@@ -126,11 +164,13 @@ export function ApiSettingsModal({ open, onClose, onSaved }: ApiSettingsModalPro
               'Kaydet'
             )}
           </button>
-          {getStoredApiKey() && (
+          {hasAnyKey && (
             <button
               onClick={() => {
                 saveApiKey('');
-                setKey('');
+                saveFalKey('');
+                setGeminiKey('');
+                setFalKey('');
                 onSaved();
               }}
               className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
