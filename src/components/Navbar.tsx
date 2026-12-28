@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, Zap, Menu, X } from 'lucide-react';
+import { Sparkles, Zap, Menu, X, Settings } from 'lucide-react';
 
 interface NavbarProps {
   credits: number;
   onBuyCredits: () => void;
+  onOpenApiSettings: () => void;
+  hasKey: boolean;
 }
 
 const LINKS = [
@@ -11,7 +13,7 @@ const LINKS = [
   { href: '#fiyatlandirma', label: 'Fiyatlandırma' },
 ];
 
-export function Navbar({ credits, onBuyCredits }: NavbarProps) {
+export function Navbar({ credits, onBuyCredits, onOpenApiSettings, hasKey }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -59,6 +61,16 @@ export function Navbar({ credits, onBuyCredits }: NavbarProps) {
               +
             </span>
           </button>
+          <button
+            onClick={onOpenApiSettings}
+            className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-600 transition-all hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            <Settings className="h-4 w-4" />
+            API Ayarları
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${hasKey ? 'bg-emerald-500' : 'bg-amber-400'}`}
+            />
+          </button>
           <a
             href="#studio"
             className="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-slate-900/15 transition-all hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl hover:shadow-slate-900/20"
@@ -77,6 +89,13 @@ export function Navbar({ credits, onBuyCredits }: NavbarProps) {
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white">
               +
             </span>
+          </button>
+          <button
+            onClick={onOpenApiSettings}
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100"
+            aria-label="API Ayarları"
+          >
+            <Settings className="h-5 w-5" />
           </button>
           <button
             onClick={() => setOpen((v) => !v)}
@@ -100,6 +119,16 @@ export function Navbar({ credits, onBuyCredits }: NavbarProps) {
               {l.label}
             </a>
           ))}
+          <button
+            onClick={() => {
+              setOpen(false);
+              onOpenApiSettings();
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Settings className="h-4 w-4" />
+            API Ayarları
+          </button>
           <a
             href="#studio"
             onClick={() => setOpen(false)}

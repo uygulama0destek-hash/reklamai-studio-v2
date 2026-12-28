@@ -1,22 +1,25 @@
-import { useCallback, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Sparkles, Info, X } from 'lucide-react';
 import { StepIndicator } from '@/components/StepIndicator';
 import { Step1Product, type ProductDetails } from '@/components/Step1Product';
 import { Step2Concept, type Step2Selection } from '@/components/Step2Concept';
 import { Generating } from '@/components/Generating';
 import { Step3Result } from '@/components/Step3Result';
 import { SectionHeading } from '@/components/ui';
-import { generateCopy } from '@/lib/copyGenerator';
+import { generateCopy, conceptLabel, formatLabelOf } from '@/lib/copyGenerator';
+import { generateAdCopyWithGemini, getStoredApiKey } from '@/lib/gemini';
 import type { AdResult } from '@/types';
+
 
 interface StudioProps {
   credits: number;
   onCredits: (v: number) => void;
+  apiKeyVersion: number;
 }
 
 type Phase = 'form' | 'generating' | 'result';
 
-export function Studio({ credits, onCredits }: StudioProps) {
+export function Studio({ credits, onCredits, apiKeyVersion }: StudioProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [phase, setPhase] = useState<Phase>('form');
   const [image, setImage] = useState<string | null>(null);
@@ -24,6 +27,14 @@ export function Studio({ credits, onCredits }: StudioProps) {
   const [selection, setSelection] = useState<Step2Selection>({ concept: 'minimal', format: 'post' });
   const [result, setResult] = useState<AdResult | null>(null);
   const [creditHint, setCreditHint] = useState<string | null>(null);
+  const [demoNotice, setDemoNotice] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDemoNotice(getStoredApiKey().length === 0);
+  }, [apiKeyVersion]);
+
+  const dismissNotice = () => setDemoNotice(false);
 
   const startGenerating = useCallback(() => {
     if (credits < 1) {
@@ -31,13 +42,45 @@ export function Studio({ credits, onCredits }: StudioProps) {
       window.setTimeout(() => setCreditHint(null), 4000);
       return;
     }
+    setGenError(null);
     setPhase('generating');
     setStep(3);
   }, [credits]);
 
-  const finishGenerating = useCallback(() => {
+  const finishGenerating = useCallback(async () => {
     if (!image) return;
     onCredits(credits - 1);
+
+    const apiKey = getStoredApiKey();
+    if (apiKey) {
+      try {
+        const copy = await generateAdCopyWithGemini({
+          apiKey,
+          productName: details.name,
+          audience: details.audience,
+          goal: details.goal,
+          format: selection.format,
+          concept: selection.concept,
+        });
+        setResult({
+          ...copy,
+          imageUrl: image,
+          productName: details.name.trim() || 'Ürününüz',
+          goal: details.goal,
+          conceptLabel: conceptLabel(selection.concept),
+          formatLabel: formatLabelOf(selection.format),
+        });
+        setPhase('result');
+        return;
+      } catch (err) {
+        setGenError(
+          'Gemini bağlantısı başarısız oldu. Demo modunda devam ediliyor.'
+        );
+        window.setTimeout(() => setGenError(null), 5000);
+        // fall through to mock copy
+      }
+    }
+
     const copy = generateCopy(details.name, details.audience, details.goal, selection.format, selection.concept);
     setResult({ ...copy, imageUrl: image });
     setPhase('result');
@@ -61,7 +104,31 @@ export function Studio({ credits, onCredits }: StudioProps) {
           subtitle="Ürün fotoğrafını yükleyin, konsepti seçin — gerisini yapay zeka halleder."
         />
 
-        <div className="mt-12 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_24px_60px_-24px_rgb(15_23_42/0.18)] sm:p-10">
+        {demoNotice && phase === 'form' && (
+          <div className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 animate-fade-in">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <p className="flex-1">
+              Demo modunda çalışıyor. Gerçek yapay zeka metinleri için sağ üstten Gemini API
+              anahtarınızı girin.
+            </p>
+            <button
+              onClick={dismissNotice}
+              className="shrink-0 rounded-md p-0.5 text-amber-500 transition-colors hover:bg-amber-100 hover:text-amber-700"
+              aria-label="Bildirimi kapat"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {genError && (
+          <div className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 animate-fade-in">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+            <p className="flex-1">{genError}</p>
+          </div>
+        )}
+
+        <div className="mt-8 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_24px_60px_-24px_rgb(15_23_42/0.18)] sm:p-10">
           {phase === 'form' && (
             <>
               <StepIndicator current={step} />
